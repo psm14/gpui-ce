@@ -8,8 +8,8 @@
 #![allow(non_snake_case)]
 
 use crate::{
-    GLOBAL_THREAD_TIMINGS, PlatformDispatcher, RunnableMeta, RunnableVariant, THREAD_TIMINGS,
-    TaskLabel, TaskTiming, ThreadTaskTimings,
+    GLOBAL_THREAD_TIMINGS, PlatformDispatcher, Priority, RealtimePriority, RunnableMeta,
+    RunnableVariant, THREAD_TIMINGS, TaskLabel, TaskTiming, ThreadTaskTimings,
 };
 
 use async_task::Runnable;
@@ -30,6 +30,8 @@ type dispatch_time_t = u64;
 
 const DISPATCH_TIME_NOW: dispatch_time_t = 0;
 const DISPATCH_QUEUE_PRIORITY_HIGH: i64 = 2;
+const DISPATCH_QUEUE_PRIORITY_DEFAULT: i64 = 0;
+const DISPATCH_QUEUE_PRIORITY_LOW: i64 = -2;
 
 // SAFETY: These are C functions from libdispatch
 unsafe extern "C" {
@@ -81,7 +83,7 @@ impl PlatformDispatcher for IosDispatcher {
         }
     }
 
-    fn dispatch(&self, runnable: RunnableVariant, _: Option<TaskLabel>) {
+    fn dispatch(&self, runnable: RunnableVariant, _: Option<TaskLabel>, priority: Priority) {
         let (context, trampoline) = match runnable {
             RunnableVariant::Meta(runnable) => (
                 runnable.into_raw().as_ptr() as *mut c_void,
@@ -92,16 +94,20 @@ impl PlatformDispatcher for IosDispatcher {
                 Some(trampoline_compat as unsafe extern "C" fn(*mut c_void)),
             ),
         };
+
+        let queue_priority = match priority {
+            Priority::Realtime(_) => unreachable!(),
+            Priority::High => DISPATCH_QUEUE_PRIORITY_HIGH,
+            Priority::Medium => DISPATCH_QUEUE_PRIORITY_DEFAULT,
+            Priority::Low => DISPATCH_QUEUE_PRIORITY_LOW,
+        };
+
         unsafe {
-            dispatch_async_f(
-                dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0),
-                context,
-                trampoline,
-            );
+            dispatch_async_f(dispatch_get_global_queue(queue_priority, 0), context, trampoline);
         }
     }
 
-    fn dispatch_on_main_thread(&self, runnable: RunnableVariant) {
+    fn dispatch_on_main_thread(&self, runnable: RunnableVariant, _priority: Priority) {
         let (context, trampoline) = match runnable {
             RunnableVariant::Meta(runnable) => (
                 runnable.into_raw().as_ptr() as *mut c_void,
@@ -133,6 +139,12 @@ impl PlatformDispatcher for IosDispatcher {
             let when = dispatch_time(DISPATCH_TIME_NOW, duration.as_nanos() as i64);
             dispatch_after_f(when, queue, context, trampoline);
         }
+    }
+
+    fn spawn_realtime(&self, _priority: RealtimePriority, f: Box<dyn FnOnce() + Send>) {
+        std::thread::spawn(move || {
+            f();
+        });
     }
 }
 

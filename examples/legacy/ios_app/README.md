@@ -10,11 +10,13 @@ A demo application showcasing GPUI rendering on iOS/iPadOS.
 
 # Or manually:
 # 1. Build Rust static library
-cargo build --target aarch64-apple-ios-sim -p gpui --features font-kit
+cargo build --target aarch64-apple-ios-sim --features font-kit --release
 
-# 2. Open and run in Xcode
-open GpuiIOS.xcodeproj
-# Select iPhone simulator, press Cmd+R
+# 2. Build iOS hello world example
+cargo build --target aarch64-apple-ios-sim --example ios_hello --features font-kit
+
+# 3. Create/open an iOS Xcode project and link against:
+#    target/aarch64-apple-ios-sim/release/libgpui.a
 ```
 
 ## Requirements

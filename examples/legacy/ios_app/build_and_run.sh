@@ -7,7 +7,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 APP_NAME="gpui_ios_example"
 BUNDLE_ID="dev.zed.gpui-ios-example"
 
@@ -18,7 +18,7 @@ echo "Building GPUI for iOS simulator..."
 cd "$PROJECT_ROOT"
 
 # Build the Rust library for iOS simulator
-cargo build --target aarch64-apple-ios-sim -p gpui --features font-kit --release
+cargo build --target aarch64-apple-ios-sim --features font-kit --release
 
 echo "Build completed successfully!"
 
